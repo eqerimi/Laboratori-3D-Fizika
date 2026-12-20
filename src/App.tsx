@@ -1,15 +1,42 @@
 import { useEffect, useState } from 'react';
-import { Maximize2, Minimize2, Atom, Magnet, Sparkles } from 'lucide-react';
+import {
+  Maximize2,
+  Minimize2,
+  Atom,
+  Magnet,
+  Sparkles,
+  Scale,
+  Droplets,
+  Activity,
+  Microscope,
+} from 'lucide-react';
 import { LabBenchScene } from './scene/LabBenchScene';
 import { ElectromagnetScene } from './scene/ElectromagnetScene';
+import { LeverScene } from './scene/LeverScene';
+import { ArchimedesScene } from './scene/ArchimedesScene';
+import { HookeScene } from './scene/HookeScene';
+import { MicroscopeShowcaseScene } from './scene/MicroscopeShowcaseScene';
 import { Sidebar } from './components/Sidebar';
 import { ElectromagnetSidebar } from './components/ElectromagnetSidebar';
+import { LeverSidebar } from './components/LeverSidebar';
+import { ArchimedesSidebar } from './components/ArchimedesSidebar';
+import { HookeSidebar } from './components/HookeSidebar';
+import { MicroscopeSidebar } from './components/MicroscopeSidebar';
 import { useLabStore, type CameraPreset } from './store/useLabStore';
 import { useElectromagnetStore, type EmCameraPreset } from './store/useElectromagnetStore';
-import { computePhotoelectric } from './physics/photoelectric';
+import { useLeverStore, type LeverCameraPreset } from './store/useLeverStore';
+import {
+  useArchimedesStore,
+  type ArchimedesCameraPreset,
+} from './store/useArchimedesStore';
+import { useHookeStore, type HookeCameraPreset } from './store/useHookeStore';
+import { computePhotoelectric, formatDecimalSq } from './physics/photoelectric';
 import { computeElectromagnet } from './physics/electromagnet';
+import { computeLever } from './physics/lever';
+import { computeArchimedes } from './physics/archimedes';
+import { computeHooke } from './physics/hooke';
 
-type ActiveLab = 'electromagnet' | 'photoelectric';
+type ActiveLab = 'microscope' | 'hooke' | 'archimedes' | 'lever' | 'electromagnet' | 'photoelectric';
 
 const PHOTO_PRESETS: { id: CameraPreset; label: string }[] = [
   { id: 'overview', label: 'Pamja e plotë' },
@@ -26,15 +53,51 @@ const EM_PRESETS: { id: EmCameraPreset; label: string }[] = [
   { id: 'top', label: 'Nga lart' },
 ];
 
+const LEVER_PRESETS: { id: LeverCameraPreset; label: string }[] = [
+  { id: 'overview', label: 'Pamja e plotë' },
+  { id: 'fulcrum', label: 'Pikëmbështetja' },
+  { id: 'weights', label: 'Peshat & krahët' },
+  { id: 'top', label: 'Nga lart' },
+];
+
+const ARCHIMEDES_PRESETS: { id: ArchimedesCameraPreset; label: string }[] = [
+  { id: 'overview', label: 'Pamja e plotë' },
+  { id: 'dynamometer', label: 'Dinamometri' },
+  { id: 'overflow', label: 'Ena & Peshorja' },
+  { id: 'top', label: 'Nga lart' },
+];
+
+const HOOKE_PRESETS: { id: HookeCameraPreset; label: string }[] = [
+  { id: 'overview', label: 'Pamja e plotë' },
+  { id: 'scale', label: 'Shkalla & Kursori' },
+  { id: 'spring', label: 'Afër sustës' },
+  { id: 'top', label: 'Nga lart' },
+];
+
 export default function App() {
-  const [activeLab, setActiveLab] = useState<ActiveLab>('electromagnet');
+  const [activeLab, setActiveLab] = useState<ActiveLab>('microscope');
   const [isFullscreen, setIsFullscreen] = useState(false);
+
+  // Microscope showcase state
+  const [scopeTiltDeg, setScopeTiltDeg] = useState(12);
+  const [scopeFocusOffset, setScopeFocusOffset] = useState(0.1);
+  const [scopeObjectiveIndex, setScopeObjectiveIndex] = useState<0 | 1 | 2>(0);
+  const [scopeAutoRotate, setScopeAutoRotate] = useState(true);
+  const [scopeExplodeAmount, setScopeExplodeAmount] = useState(0);
 
   useEffect(() => {
     document.title =
-      activeLab === 'electromagnet'
-        ? 'Elektromagneti (Klasa 6) | Laboratori 3D Fizika'
-        : 'Efekti fotoelektrik | Laboratori 3D Fizika';
+      activeLab === 'microscope'
+        ? 'Mikroskopi prej bronzi (3D) | Laboratori 3D Fizika'
+        : activeLab === 'hooke'
+          ? 'Ligji i Hukut dhe Susta (Klasa 6) | Laboratori 3D Fizika'
+          : activeLab === 'archimedes'
+            ? 'Ligji i Arkimedit dhe Pluskimi (Klasa 6) | Laboratori 3D Fizika'
+            : activeLab === 'lever'
+              ? 'Lozi dhe Ekuilibri (Klasa 6) | Laboratori 3D Fizika'
+              : activeLab === 'electromagnet'
+                ? 'Elektromagneti (Klasa 6) | Laboratori 3D Fizika'
+                : 'Efekti fotoelektrik | Laboratori 3D Fizika';
   }, [activeLab]);
 
   // Photoelectric store
@@ -59,39 +122,140 @@ export default function App() {
   const setShowFieldLines = useElectromagnetStore((s) => s.setShowFieldLines);
   const setEmPreset = useElectromagnetStore((s) => s.setCameraPreset);
 
+  // Lever store
+  const leftMassG = useLeverStore((s) => s.leftMassG);
+  const useMysteryMass = useLeverStore((s) => s.useMysteryMass);
+  const leftArmCm = useLeverStore((s) => s.leftArmCm);
+  const rightMassG = useLeverStore((s) => s.rightMassG);
+  const rightArmCm = useLeverStore((s) => s.rightArmCm);
+  const isLocked = useLeverStore((s) => s.isLocked);
+  const leverShowLabels = useLeverStore((s) => s.showLabels);
+  const showVectors = useLeverStore((s) => s.showVectors);
+  const leverPreset = useLeverStore((s) => s.cameraPreset);
+  const setLeverShowLabels = useLeverStore((s) => s.setShowLabels);
+  const setShowVectors = useLeverStore((s) => s.setShowVectors);
+  const setLeverPreset = useLeverStore((s) => s.setCameraPreset);
+
+  // Archimedes store
+  const archBodyId = useArchimedesStore((s) => s.bodyId);
+  const archLiquidId = useArchimedesStore((s) => s.liquidId);
+  const archVolumeCm3 = useArchimedesStore((s) => s.volumeCm3);
+  const archLoweringPct = useArchimedesStore((s) => s.loweringPct);
+  const archIsReleased = useArchimedesStore((s) => s.isReleased);
+  const archShowLabels = useArchimedesStore((s) => s.showLabels);
+  const archShowVectors = useArchimedesStore((s) => s.showVectors);
+  const archPreset = useArchimedesStore((s) => s.cameraPreset);
+  const setArchShowLabels = useArchimedesStore((s) => s.setShowLabels);
+  const setArchShowVectors = useArchimedesStore((s) => s.setShowVectors);
+  const setArchPreset = useArchimedesStore((s) => s.setCameraPreset);
+
+  // Hooke store
+  const hookeSpringId = useHookeStore((s) => s.springId);
+  const hookeMassG = useHookeStore((s) => s.massG);
+  const hookeShowLabels = useHookeStore((s) => s.showLabels);
+  const hookeShowVectors = useHookeStore((s) => s.showVectors);
+  const hookePreset = useHookeStore((s) => s.cameraPreset);
+  const setHookeShowLabels = useHookeStore((s) => s.setShowLabels);
+  const setHookeShowVectors = useHookeStore((s) => s.setShowVectors);
+  const setHookePreset = useHookeStore((s) => s.setCameraPreset);
+
   const photoPhys = computePhotoelectric(materialId, wavelengthNm, intensityPct, anodeVoltageV);
   const emPhys = computeElectromagnet(coreId, turns, currentA, polarity);
+  const leverPhys = computeLever(
+    leftMassG,
+    useMysteryMass,
+    leftArmCm,
+    rightMassG,
+    rightArmCm,
+    isLocked
+  );
+  const archPhys = computeArchimedes(
+    archBodyId,
+    archLiquidId,
+    archVolumeCm3,
+    archLoweringPct,
+    archIsReleased
+  );
+  const hookePhys = computeHooke(hookeSpringId, hookeMassG);
 
   const statusBadge =
-    activeLab === 'photoelectric'
-      ? !photoPhys.emitsElectrons
+    activeLab === 'hooke'
+      ? hookeMassG === 0
         ? {
-            text: intensityPct === 0 ? 'Llamba është e fikur' : 'Nuk ka emetim (E < φ)',
+            text: 'Susta pa ngarkesë (L₀ = 12,0 cm · Δx = 0 cm)',
             classes: 'border-slate-200 bg-white/95 text-slate-600',
           }
-        : photoPhys.electronsReachAnode
-          ? {
-              text: 'Elektronet dalin nga katoda',
-              classes: 'border-emerald-200 bg-emerald-50/95 text-emerald-800',
-            }
-          : {
-              text: 'Elektronet ndalen nga tensioni',
-              classes: 'border-amber-200 bg-amber-50/95 text-amber-800',
-            }
-      : currentA <= 0.01
-        ? {
-            text: 'Qarku pa rrymë (I = 0 A)',
-            classes: 'border-slate-200 bg-white/95 text-slate-600',
+        : {
+            text: `Ekuilibër elastik · Δx = ${formatDecimalSq(hookePhys.extensionCm, 2)} cm (F = ${formatDecimalSq(hookePhys.forceN, 2)} N)`,
+            classes: 'border-emerald-200 bg-emerald-50/95 text-emerald-800',
           }
-        : emPhys.clipsLifted > 0
+      : activeLab === 'archimedes'
+        ? archPhys.behavior === 'floating_free' || archPhys.behavior === 'floating_slack'
           ? {
-              text: `Elektromagneti aktiv · ${emPhys.clipsLifted} kapëse të ngritura`,
+              text: `Trupi pluskon në sipërfaqe (F_A = G₀ = ${formatDecimalSq(archPhys.buoyantForceN, 2)} N)`,
               classes: 'border-emerald-200 bg-emerald-50/95 text-emerald-800',
             }
-          : {
-              text: 'Fushë e dobët · asnjë kapëse e ngritur',
-              classes: 'border-amber-200 bg-amber-50/95 text-amber-800',
-            };
+          : archPhys.behavior === 'sunk_free'
+            ? {
+                text: `Trupi u fundos në fund (G₀ > F_A = ${formatDecimalSq(archPhys.buoyantForceN, 2)} N)`,
+                classes: 'border-amber-200 bg-amber-50/95 text-amber-800',
+              }
+            : archPhys.displacedVolumeCm3 > 0
+              ? {
+                  text: `Shtytja e Arkimedit F_A = ${formatDecimalSq(archPhys.buoyantForceN, 2)} N`,
+                  classes: 'border-sky-200 bg-sky-50/95 text-sky-800',
+                }
+              : {
+                  text: 'Trupi në ajër mbi lëng (F_A = 0 N)',
+                  classes: 'border-slate-200 bg-white/95 text-slate-600',
+                }
+        : activeLab === 'lever'
+          ? isLocked
+            ? {
+                text: 'Shufra e bllokuar · Liroje për të testuar ekuilibrin',
+                classes: 'border-sky-200 bg-sky-50/95 text-sky-800',
+              }
+            : leverPhys.isBalanced
+              ? {
+                  text: 'Lozi në ekuilibër horizontal (M₁ = M₂)',
+                  classes: 'border-emerald-200 bg-emerald-50/95 text-emerald-800',
+                }
+              : {
+                  text:
+                    leverPhys.leftMomentNcm > leverPhys.rightMomentNcm
+                      ? 'Anuar majtas (M₁ > M₂)'
+                      : 'Anuar djathtas (M₂ > M₁)',
+                  classes: 'border-amber-200 bg-amber-50/95 text-amber-800',
+                }
+          : activeLab === 'photoelectric'
+            ? !photoPhys.emitsElectrons
+              ? {
+                  text: intensityPct === 0 ? 'Llamba është e fikur' : 'Nuk ka emetim (E < φ)',
+                  classes: 'border-slate-200 bg-white/95 text-slate-600',
+                }
+              : photoPhys.electronsReachAnode
+                ? {
+                    text: 'Elektronet dalin nga katoda',
+                    classes: 'border-emerald-200 bg-emerald-50/95 text-emerald-800',
+                  }
+                : {
+                    text: 'Elektronet ndalen nga tensioni',
+                    classes: 'border-amber-200 bg-amber-50/95 text-amber-800',
+                  }
+            : currentA <= 0.01
+              ? {
+                  text: 'Qarku pa rrymë (I = 0 A)',
+                  classes: 'border-slate-200 bg-white/95 text-slate-600',
+                }
+              : emPhys.clipsLifted > 0
+                ? {
+                    text: `Elektromagneti aktiv · ${emPhys.clipsLifted} kapëse të ngritura`,
+                    classes: 'border-emerald-200 bg-emerald-50/95 text-emerald-800',
+                  }
+                : {
+                    text: 'Fushë e dobët · asnjë kapëse e ngritur',
+                    classes: 'border-amber-200 bg-amber-50/95 text-amber-800',
+                  };
 
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
@@ -106,9 +270,28 @@ export default function App() {
     }
   };
 
+  const labelsChecked =
+    activeLab === 'hooke'
+      ? hookeShowLabels
+      : activeLab === 'archimedes'
+        ? archShowLabels
+        : activeLab === 'lever'
+          ? leverShowLabels
+          : activeLab === 'electromagnet'
+            ? emShowLabels
+            : photoShowLabels;
+
+  const handleToggleLabels = (checked: boolean) => {
+    if (activeLab === 'hooke') setHookeShowLabels(checked);
+    else if (activeLab === 'archimedes') setArchShowLabels(checked);
+    else if (activeLab === 'lever') setLeverShowLabels(checked);
+    else if (activeLab === 'electromagnet') setEmShowLabels(checked);
+    else setPhotoShowLabels(checked);
+  };
+
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#eceef6]">
-      {/* Top Indigo Header with Lab Switcher */}
+      {/* Top Indigo Header with 5-Lab Switcher */}
       <header className="flex h-13 shrink-0 items-center justify-between gap-2 bg-gradient-to-r from-[#3b37a8] via-[#4c46cf] to-[#5952db] px-4 text-white shadow-sm">
         <div className="flex items-center gap-3 overflow-x-auto">
           <div className="flex shrink-0 items-center gap-2 font-bold tracking-tight">
@@ -124,8 +307,87 @@ export default function App() {
           <nav className="flex items-center gap-1.5" aria-label="Zgjedh eksperimentin">
             <button
               type="button"
+              onClick={() => setActiveLab('microscope')}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-[12.5px] font-semibold transition ${
+                activeLab === 'microscope'
+                  ? 'bg-white text-indigo-800 shadow-xs'
+                  : 'bg-white/12 text-white/90 hover:bg-white/22'
+              }`}
+            >
+              <Microscope className="h-3.5 w-3.5" />
+              <span>Mikroskopi</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveLab('hooke')}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-[12.5px] font-semibold transition ${
+                activeLab === 'hooke'
+                  ? 'bg-white text-indigo-800 shadow-xs'
+                  : 'bg-white/12 text-white/90 hover:bg-white/22'
+              }`}
+            >
+              <Activity className="h-3.5 w-3.5" />
+              <span>Susta</span>
+              <span
+                className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
+                  activeLab === 'hooke'
+                    ? 'bg-indigo-100 text-indigo-700'
+                    : 'bg-white/15 text-white'
+                }`}
+              >
+                KL. 6
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveLab('archimedes')}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-[12.5px] font-semibold transition ${
+                activeLab === 'archimedes'
+                  ? 'bg-white text-indigo-800 shadow-xs'
+                  : 'bg-white/12 text-white/90 hover:bg-white/22'
+              }`}
+            >
+              <Droplets className="h-3.5 w-3.5" />
+              <span>Arkimedi</span>
+              <span
+                className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
+                  activeLab === 'archimedes'
+                    ? 'bg-indigo-100 text-indigo-700'
+                    : 'bg-white/15 text-white'
+                }`}
+              >
+                KL. 6
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveLab('lever')}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-[12.5px] font-semibold transition ${
+                activeLab === 'lever'
+                  ? 'bg-white text-indigo-800 shadow-xs'
+                  : 'bg-white/12 text-white/90 hover:bg-white/22'
+              }`}
+            >
+              <Scale className="h-3.5 w-3.5" />
+              <span>Lozi</span>
+              <span
+                className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
+                  activeLab === 'lever'
+                    ? 'bg-indigo-100 text-indigo-700'
+                    : 'bg-white/15 text-white'
+                }`}
+              >
+                KL. 6
+              </span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setActiveLab('electromagnet')}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12.5px] font-semibold transition ${
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-[12.5px] font-semibold transition ${
                 activeLab === 'electromagnet'
                   ? 'bg-white text-indigo-800 shadow-xs'
                   : 'bg-white/12 text-white/90 hover:bg-white/22'
@@ -147,7 +409,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setActiveLab('photoelectric')}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12.5px] font-semibold transition ${
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-[12.5px] font-semibold transition ${
                 activeLab === 'photoelectric'
                   ? 'bg-white text-indigo-800 shadow-xs'
                   : 'bg-white/12 text-white/90 hover:bg-white/22'
@@ -172,21 +434,40 @@ export default function App() {
       </header>
 
       {/* Main Content Split */}
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col lg:flex-row">
         {/* 3D Viewport */}
-        <main className="relative min-h-[340px] h-[52vh] flex-1 lg:h-full">
-          {activeLab === 'electromagnet' ? <ElectromagnetScene /> : <LabBenchScene />}
+        <main className="relative min-h-[340px] min-w-0 h-[52vh] flex-1 lg:h-full">
+          {activeLab === 'microscope' ? (
+            <MicroscopeShowcaseScene
+              tiltDeg={scopeTiltDeg}
+              focusOffset={scopeFocusOffset}
+              objectiveIndex={scopeObjectiveIndex}
+              autoRotate={scopeAutoRotate}
+              explodeAmount={scopeExplodeAmount}
+            />
+          ) : activeLab === 'hooke' ? (
+            <HookeScene />
+          ) : activeLab === 'archimedes' ? (
+            <ArchimedesScene />
+          ) : activeLab === 'lever' ? (
+            <LeverScene />
+          ) : activeLab === 'electromagnet' ? (
+            <ElectromagnetScene />
+          ) : (
+            <LabBenchScene />
+          )}
 
           {/* Top-left Camera Presets */}
+          {activeLab !== 'microscope' && (
           <div className="pointer-events-auto absolute top-3.5 left-3.5 z-10 flex flex-wrap gap-1.5">
-            {activeLab === 'electromagnet'
-              ? EM_PRESETS.map((btn) => {
-                  const active = emPreset === btn.id;
+            {activeLab === 'hooke'
+              ? HOOKE_PRESETS.map((btn) => {
+                  const active = hookePreset === btn.id;
                   return (
                     <button
                       key={btn.id}
                       type="button"
-                      onClick={() => setEmPreset(btn.id)}
+                      onClick={() => setHookePreset(btn.id)}
                       className={`rounded-full border px-3.5 py-1.5 text-[12px] font-semibold shadow-xs backdrop-blur-sm transition ${
                         active
                           ? 'border-indigo-500 bg-indigo-600 text-white'
@@ -197,26 +478,82 @@ export default function App() {
                     </button>
                   );
                 })
-              : PHOTO_PRESETS.map((btn) => {
-                  const active = photoPreset === btn.id;
-                  return (
-                    <button
-                      key={btn.id}
-                      type="button"
-                      onClick={() => setPhotoPreset(btn.id)}
-                      className={`rounded-full border px-3.5 py-1.5 text-[12px] font-semibold shadow-xs backdrop-blur-sm transition ${
-                        active
-                          ? 'border-indigo-500 bg-indigo-600 text-white'
-                          : 'border-slate-200/90 bg-white/92 text-slate-700 hover:bg-white'
-                      }`}
-                    >
-                      {btn.label}
-                    </button>
-                  );
-                })}
+              : activeLab === 'archimedes'
+                ? ARCHIMEDES_PRESETS.map((btn) => {
+                    const active = archPreset === btn.id;
+                    return (
+                      <button
+                        key={btn.id}
+                        type="button"
+                        onClick={() => setArchPreset(btn.id)}
+                        className={`rounded-full border px-3.5 py-1.5 text-[12px] font-semibold shadow-xs backdrop-blur-sm transition ${
+                          active
+                            ? 'border-indigo-500 bg-indigo-600 text-white'
+                            : 'border-slate-200/90 bg-white/92 text-slate-700 hover:bg-white'
+                        }`}
+                      >
+                        {btn.label}
+                      </button>
+                    );
+                  })
+                : activeLab === 'lever'
+                  ? LEVER_PRESETS.map((btn) => {
+                      const active = leverPreset === btn.id;
+                      return (
+                        <button
+                          key={btn.id}
+                          type="button"
+                          onClick={() => setLeverPreset(btn.id)}
+                          className={`rounded-full border px-3.5 py-1.5 text-[12px] font-semibold shadow-xs backdrop-blur-sm transition ${
+                            active
+                              ? 'border-indigo-500 bg-indigo-600 text-white'
+                              : 'border-slate-200/90 bg-white/92 text-slate-700 hover:bg-white'
+                          }`}
+                        >
+                          {btn.label}
+                        </button>
+                      );
+                    })
+                  : activeLab === 'electromagnet'
+                    ? EM_PRESETS.map((btn) => {
+                        const active = emPreset === btn.id;
+                        return (
+                          <button
+                            key={btn.id}
+                            type="button"
+                            onClick={() => setEmPreset(btn.id)}
+                            className={`rounded-full border px-3.5 py-1.5 text-[12px] font-semibold shadow-xs backdrop-blur-sm transition ${
+                              active
+                                ? 'border-indigo-500 bg-indigo-600 text-white'
+                                : 'border-slate-200/90 bg-white/92 text-slate-700 hover:bg-white'
+                            }`}
+                          >
+                            {btn.label}
+                          </button>
+                        );
+                      })
+                    : PHOTO_PRESETS.map((btn) => {
+                        const active = photoPreset === btn.id;
+                        return (
+                          <button
+                            key={btn.id}
+                            type="button"
+                            onClick={() => setPhotoPreset(btn.id)}
+                            className={`rounded-full border px-3.5 py-1.5 text-[12px] font-semibold shadow-xs backdrop-blur-sm transition ${
+                              active
+                                ? 'border-indigo-500 bg-indigo-600 text-white'
+                                : 'border-slate-200/90 bg-white/92 text-slate-700 hover:bg-white'
+                            }`}
+                          >
+                            {btn.label}
+                          </button>
+                        );
+                      })}
           </div>
+          )}
 
           {/* Bottom-left Status & View Toggles */}
+          {activeLab !== 'microscope' && (
           <div className="pointer-events-auto absolute bottom-3.5 left-3.5 z-10 flex flex-wrap items-center gap-2">
             <span
               className={`rounded-full border px-3.5 py-1.5 text-[12px] font-semibold shadow-xs backdrop-blur-sm ${statusBadge.classes}`}
@@ -227,12 +564,8 @@ export default function App() {
             <label className="flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200/90 bg-white/95 px-3 py-1.5 text-[12px] font-semibold text-slate-700 shadow-xs backdrop-blur-sm">
               <input
                 type="checkbox"
-                checked={activeLab === 'electromagnet' ? emShowLabels : photoShowLabels}
-                onChange={(e) =>
-                  activeLab === 'electromagnet'
-                    ? setEmShowLabels(e.target.checked)
-                    : setPhotoShowLabels(e.target.checked)
-                }
+                checked={labelsChecked}
+                onChange={(e) => handleToggleLabels(e.target.checked)}
                 className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
               />
               <span>Emrat</span>
@@ -250,14 +583,74 @@ export default function App() {
               </label>
             )}
 
+            {activeLab === 'lever' && (
+              <label className="flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200/90 bg-white/95 px-3 py-1.5 text-[12px] font-semibold text-slate-700 shadow-xs backdrop-blur-sm">
+                <input
+                  type="checkbox"
+                  checked={showVectors}
+                  onChange={(e) => setShowVectors(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                />
+                <span>Vektorët F &amp; d</span>
+              </label>
+            )}
+
+            {activeLab === 'archimedes' && (
+              <label className="flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200/90 bg-white/95 px-3 py-1.5 text-[12px] font-semibold text-slate-700 shadow-xs backdrop-blur-sm">
+                <input
+                  type="checkbox"
+                  checked={archShowVectors}
+                  onChange={(e) => setArchShowVectors(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                />
+                <span>Vektorët G₀ &amp; F_A</span>
+              </label>
+            )}
+
+            {activeLab === 'hooke' && (
+              <label className="flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200/90 bg-white/95 px-3 py-1.5 text-[12px] font-semibold text-slate-700 shadow-xs backdrop-blur-sm">
+                <input
+                  type="checkbox"
+                  checked={hookeShowVectors}
+                  onChange={(e) => setHookeShowVectors(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                />
+                <span>Vektorët G &amp; F_el</span>
+              </label>
+            )}
+
             <span className="hidden rounded-full border border-slate-200/80 bg-white/88 px-3.5 py-1.5 text-[11.5px] text-slate-600 shadow-xs backdrop-blur-sm xl:inline-block">
               Tërhiq për ta rrotulluar, rrota ose dy gishta për zmadhim
             </span>
           </div>
+          )}
         </main>
 
         {/* Right Controls & Measurements Sidebar */}
-        {activeLab === 'electromagnet' ? <ElectromagnetSidebar /> : <Sidebar />}
+        {activeLab === 'microscope' ? (
+          <MicroscopeSidebar
+            tiltDeg={scopeTiltDeg}
+            setTiltDeg={setScopeTiltDeg}
+            focusOffset={scopeFocusOffset}
+            setFocusOffset={setScopeFocusOffset}
+            objectiveIndex={scopeObjectiveIndex}
+            setObjectiveIndex={setScopeObjectiveIndex}
+            autoRotate={scopeAutoRotate}
+            setAutoRotate={setScopeAutoRotate}
+            explodeAmount={scopeExplodeAmount}
+            setExplodeAmount={setScopeExplodeAmount}
+          />
+        ) : activeLab === 'hooke' ? (
+          <HookeSidebar />
+        ) : activeLab === 'archimedes' ? (
+          <ArchimedesSidebar />
+        ) : activeLab === 'lever' ? (
+          <LeverSidebar />
+        ) : activeLab === 'electromagnet' ? (
+          <ElectromagnetSidebar />
+        ) : (
+          <Sidebar />
+        )}
       </div>
     </div>
   );

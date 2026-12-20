@@ -100,7 +100,7 @@ export function Sidebar() {
   };
 
   return (
-    <aside className="h-full w-full overflow-y-auto border-l border-slate-200/90 bg-white px-5 py-4 text-slate-800 shadow-sm lg:w-[390px] xl:w-[410px]">
+    <aside className="h-full w-full shrink-0 overflow-y-auto border-l border-slate-200/90 bg-white px-5 py-4 text-slate-800 shadow-sm lg:w-[390px] xl:w-[410px]">
       {/* Section 1: Intro */}
       <section className="mb-5">
         <h2 className="mb-1.5 text-[15px] font-bold text-slate-900">Çfarë bën këtu</h2>
