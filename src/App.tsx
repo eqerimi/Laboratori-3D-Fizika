@@ -11,6 +11,9 @@ import {
   Microscope,
   Monitor,
   Eye,
+  Radio,
+  Cpu,
+  BatteryCharging,
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
@@ -22,6 +25,9 @@ import { HookeScene } from './scene/HookeScene';
 import { MicroscopeShowcaseScene } from './scene/MicroscopeShowcaseScene';
 import { DigitalMicroscopeScene } from './scene/DigitalMicroscopeScene';
 import { AnalogMicroscopeScene } from './scene/AnalogMicroscopeScene';
+import { InfraredRemoteScene } from './scene/InfraredRemoteScene';
+import { LogicGatesScene } from './scene/LogicGatesScene';
+import { LithiumBatteryScene } from './scene/LithiumBatteryScene';
 import { Sidebar } from './components/Sidebar';
 import { ElectromagnetSidebar } from './components/ElectromagnetSidebar';
 import { LeverSidebar } from './components/LeverSidebar';
@@ -30,6 +36,9 @@ import { HookeSidebar } from './components/HookeSidebar';
 import { MicroscopeSidebar } from './components/MicroscopeSidebar';
 import { DigitalMicroscopeSidebar } from './components/DigitalMicroscopeSidebar';
 import { AnalogMicroscopeSidebar } from './components/AnalogMicroscopeSidebar';
+import { InfraredRemoteSidebar } from './components/InfraredRemoteSidebar';
+import { LogicGatesSidebar } from './components/LogicGatesSidebar';
+import { LithiumBatterySidebar } from './components/LithiumBatterySidebar';
 import { useLabStore, type CameraPreset } from './store/useLabStore';
 import { useElectromagnetStore, type EmCameraPreset } from './store/useElectromagnetStore';
 import { useLeverStore, type LeverCameraPreset } from './store/useLeverStore';
@@ -46,6 +55,18 @@ import {
   useAnalogMicroscopeStore,
   type AnalogScopeCameraPreset,
 } from './store/useAnalogMicroscopeStore';
+import {
+  useInfraredRemoteStore,
+  type IrCameraPreset,
+} from './store/useInfraredRemoteStore';
+import {
+  useLogicGatesStore,
+  type LogicCameraPreset,
+} from './store/useLogicGatesStore';
+import {
+  useLithiumBatteryStore,
+  type BatteryCameraPreset,
+} from './store/useLithiumBatteryStore';
 import { computePhotoelectric, formatDecimalSq } from './physics/photoelectric';
 import { computeElectromagnet } from './physics/electromagnet';
 import { computeLever } from './physics/lever';
@@ -53,8 +74,14 @@ import { computeArchimedes } from './physics/archimedes';
 import { computeHooke } from './physics/hooke';
 import { computeDigitalMicroscope } from './physics/digitalMicroscope';
 import { computeAnalogMicroscope } from './physics/analogMicroscope';
+import { computeInfraredRemote } from './physics/infraredRemote';
+import { computeAdder4 } from './physics/logicGates';
+import { computeBatteryTelemetry } from './physics/lithiumBattery';
 
 type ActiveLab =
+  | 'lithium_battery'
+  | 'logic_gates'
+  | 'infrared_remote'
   | 'analog_microscope'
   | 'digital_microscope'
   | 'microscope'
@@ -63,6 +90,27 @@ type ActiveLab =
   | 'lever'
   | 'electromagnet'
   | 'photoelectric';
+
+const BATTERY_PRESETS: { id: BatteryCameraPreset; label: string }[] = [
+  { id: 'overview', label: 'Pamja e plotë' },
+  { id: 'pcb', label: 'TP4056 PCB' },
+  { id: 'cell', label: 'Qeliza 18650' },
+  { id: 'top', label: 'Nga lart' },
+];
+
+const LOGIC_PRESETS: { id: LogicCameraPreset; label: string }[] = [
+  { id: 'overview', label: 'Pamja e plotë' },
+  { id: 'close', label: 'Afër' },
+  { id: 'top', label: 'Nga lart' },
+  { id: 'side', label: 'Anash' },
+];
+
+const IR_PRESETS: { id: IrCameraPreset; label: string }[] = [
+  { id: 'overview', label: 'Pamja e plotë' },
+  { id: 'remote', label: 'Telekomanda' },
+  { id: 'receiver', label: 'Marrësi IR' },
+  { id: 'top', label: 'Nga lart' },
+];
 
 const ANALOG_SCOPE_PRESETS: { id: AnalogScopeCameraPreset; label: string }[] = [
   { id: 'overview', label: 'Pamja e plotë' },
@@ -115,7 +163,7 @@ const HOOKE_PRESETS: { id: HookeCameraPreset; label: string }[] = [
 ];
 
 export default function App() {
-  const [activeLab, setActiveLab] = useState<ActiveLab>('analog_microscope');
+  const [activeLab, setActiveLab] = useState<ActiveLab>('infrared_remote');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [navCollapsed, setNavCollapsed] = useState(false);
 
@@ -128,7 +176,13 @@ export default function App() {
 
   useEffect(() => {
     document.title =
-      activeLab === 'analog_microscope'
+      activeLab === 'lithium_battery'
+        ? 'Bateria litium dhe karikuesi (3D) | Laboratori 3D Fizika'
+        : activeLab === 'logic_gates'
+        ? 'Portat logjike dhe mbledhësi binar | Laboratori 3D Fizika'
+        : activeLab === 'infrared_remote'
+        ? 'Rrezatimi IR & Telekomanda (3D) | Laboratori 3D Fizika'
+        : activeLab === 'analog_microscope'
         ? 'Mikroskopi Analog (3D) | Laboratori 3D Fizika'
         : activeLab === 'digital_microscope'
           ? 'Mikroskopi Digjital (3D) | Laboratori 3D Fizika'
@@ -230,6 +284,54 @@ export default function App() {
   const setAsShowLabels = useAnalogMicroscopeStore((s) => s.setShowLabels);
   const setAsPreset = useAnalogMicroscopeStore((s) => s.setCameraPreset);
 
+  // Infrared Remote store
+  const irWavelengthId = useInfraredRemoteStore((s) => s.wavelengthId);
+  const irBarrierId = useInfraredRemoteStore((s) => s.barrierId);
+  const irCommandId = useInfraredRemoteStore((s) => s.commandId);
+  const irDistanceCm = useInfraredRemoteStore((s) => s.distanceCm);
+  const irAngleDeg = useInfraredRemoteStore((s) => s.angleDeg);
+  const irPowerPct = useInfraredRemoteStore((s) => s.powerPct);
+  const irShowLabels = useInfraredRemoteStore((s) => s.showLabels);
+  const irShowBeam = useInfraredRemoteStore((s) => s.showBeam);
+  const irPreset = useInfraredRemoteStore((s) => s.cameraPreset);
+  const setIrShowLabels = useInfraredRemoteStore((s) => s.setShowLabels);
+  const setIrShowBeam = useInfraredRemoteStore((s) => s.setShowBeam);
+  const setIrPreset = useInfraredRemoteStore((s) => s.setCameraPreset);
+
+  // Logic Gates store
+  const lgMode = useLogicGatesStore((s) => s.mode);
+  const lgNodes = useLogicGatesStore((s) => s.nodes);
+  const lgWires = useLogicGatesStore((s) => s.wires);
+  const lgAdderA = useLogicGatesStore((s) => s.adderA);
+  const lgAdderB = useLogicGatesStore((s) => s.adderB);
+  const lgAdderCin = useLogicGatesStore((s) => s.adderCin);
+  const lgShowLabels = useLogicGatesStore((s) => s.showLabels);
+  const lgPreset = useLogicGatesStore((s) => s.cameraPreset);
+  const setLgShowLabels = useLogicGatesStore((s) => s.setShowLabels);
+  const setLgPreset = useLogicGatesStore((s) => s.setCameraPreset);
+  const lgAdder = computeAdder4(lgAdderA, lgAdderB, lgAdderCin);
+
+  // Lithium Battery store
+  const batMode = useLithiumBatteryStore((s) => s.mode);
+  const batChargeMa = useLithiumBatteryStore((s) => s.chargeMa);
+  const batLoadKind = useLithiumBatteryStore((s) => s.loadKind);
+  const batProtection = useLithiumBatteryStore((s) => s.protectionEnabled);
+  const batSoc = useLithiumBatteryStore((s) => s.soc);
+  const batTempC = useLithiumBatteryStore((s) => s.tempC);
+  const batSimHours = useLithiumBatteryStore((s) => s.simHours);
+  const batTripped = useLithiumBatteryStore((s) => s.protectionTripped);
+  const batShowLabels = useLithiumBatteryStore((s) => s.showLabels);
+  const batPreset = useLithiumBatteryStore((s) => s.cameraPreset);
+  const setBatShowLabels = useLithiumBatteryStore((s) => s.setShowLabels);
+  const setBatPreset = useLithiumBatteryStore((s) => s.setCameraPreset);
+  const batTel = computeBatteryTelemetry(
+    batMode,
+    batChargeMa,
+    batLoadKind,
+    batProtection,
+    { soc: batSoc, tempC: batTempC, simHours: batSimHours, protectionTripped: batTripped }
+  );
+
   const photoPhys = computePhotoelectric(materialId, wavelengthNm, intensityPct, anodeVoltageV);
   const emPhys = computeElectromagnet(coreId, turns, currentA, polarity);
   const leverPhys = computeLever(
@@ -257,9 +359,55 @@ export default function App() {
     asIrisPct,
     asLightPct
   );
+  const irPhys = computeInfraredRemote(
+    irWavelengthId,
+    irBarrierId,
+    irCommandId,
+    irDistanceCm,
+    irAngleDeg,
+    irPowerPct
+  );
 
   const statusBadge =
-    activeLab === 'analog_microscope'
+    activeLab === 'lithium_battery'
+      ? {
+          text: `${batTel.terminalV.toFixed(2)} V · ${batTel.absCurrentA.toFixed(2)} A · ${(batSoc * 100).toFixed(0)}% · ${batTempC.toFixed(0)} °C`,
+          classes:
+            batTel.phase === 'thermal_warning' || batTel.phase === 'ocp_trip'
+              ? 'border-rose-200 bg-rose-50/95 text-rose-800'
+              : batTel.ledBlueOn
+                ? 'border-sky-200 bg-sky-50/95 text-sky-800'
+                : 'border-emerald-200 bg-emerald-50/95 text-emerald-800',
+        }
+      : activeLab === 'logic_gates'
+      ? lgMode === 'adder4'
+        ? {
+            text: `${lgAdder.binaryA} + ${lgAdder.binaryB}${lgAdder.cin ? ' + 1' : ''} = ${lgAdder.binarySum} (${lgAdder.total})`,
+            classes:
+              lgAdder.cout === 1
+                ? 'border-amber-200 bg-amber-50/95 text-amber-800'
+                : 'border-emerald-200 bg-emerald-50/95 text-emerald-800',
+          }
+        : {
+            text: `Tabela e montimit · ${lgNodes.length} komponentë, ${lgWires.length} tela`,
+            classes: 'border-indigo-200 bg-indigo-50/95 text-indigo-800',
+          }
+      : activeLab === 'infrared_remote'
+      ? irPhys.tvDecoded
+        ? {
+            text: `Sinjal IR OK (${irPhys.command.label}) · E = ${irPhys.measuredIrradianceMwM2.toFixed(1)} mW/m²`,
+            classes: 'border-emerald-200 bg-emerald-50/95 text-emerald-800',
+          }
+        : irPhys.receiverTriggered
+          ? {
+              text: `Dritë e dukshme (${irPhys.wavelength.shortLabel}) · Marrësi TV e bllokon`,
+              classes: 'border-amber-200 bg-amber-50/95 text-amber-800',
+            }
+          : {
+              text: `Pa sinjal (E = ${irPhys.measuredIrradianceMwM2.toFixed(1)} mW/m² < 45)`,
+              classes: 'border-slate-200 bg-white/95 text-slate-600',
+            }
+      : activeLab === 'analog_microscope'
       ? asPhys.sharpnessPct >= 92
         ? {
             text: `Fokus i mprehtë (${asPhys.sharpnessPct}%) · M_tot = ${asPhys.totalMag}× · Iris ${asIrisPct}%`,
@@ -371,7 +519,13 @@ export default function App() {
   };
 
   const labelsChecked =
-    activeLab === 'analog_microscope'
+    activeLab === 'lithium_battery'
+      ? batShowLabels
+      : activeLab === 'logic_gates'
+      ? lgShowLabels
+      : activeLab === 'infrared_remote'
+      ? irShowLabels
+      : activeLab === 'analog_microscope'
       ? asShowLabels
       : activeLab === 'digital_microscope'
         ? dsShowLabels
@@ -386,7 +540,10 @@ export default function App() {
                 : photoShowLabels;
 
   const handleToggleLabels = (checked: boolean) => {
-    if (activeLab === 'analog_microscope') setAsShowLabels(checked);
+    if (activeLab === 'lithium_battery') setBatShowLabels(checked);
+    else if (activeLab === 'logic_gates') setLgShowLabels(checked);
+    else if (activeLab === 'infrared_remote') setIrShowLabels(checked);
+    else if (activeLab === 'analog_microscope') setAsShowLabels(checked);
     else if (activeLab === 'digital_microscope') setDsShowLabels(checked);
     else if (activeLab === 'hooke') setHookeShowLabels(checked);
     else if (activeLab === 'archimedes') setArchShowLabels(checked);
@@ -401,6 +558,9 @@ export default function App() {
     icon: typeof Atom;
     badge?: string;
   }[] = [
+    { id: 'lithium_battery', label: 'Bateria litium', icon: BatteryCharging, badge: '3D' },
+    { id: 'logic_gates', label: 'Portat logjike', icon: Cpu, badge: '3D' },
+    { id: 'infrared_remote', label: 'Telekomanda IR', icon: Radio, badge: '3D' },
     { id: 'analog_microscope', label: 'Mikroskopi Analog', icon: Eye },
     { id: 'digital_microscope', label: 'Mikroskopi Digjital', icon: Monitor },
     { id: 'microscope', label: 'Mikroskopi', icon: Microscope },
@@ -535,7 +695,13 @@ export default function App() {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col lg:flex-row">
         {/* 3D Viewport */}
         <main className="relative min-h-[340px] min-w-0 h-[52vh] flex-1 lg:h-full">
-          {activeLab === 'analog_microscope' ? (
+          {activeLab === 'lithium_battery' ? (
+            <LithiumBatteryScene />
+          ) : activeLab === 'logic_gates' ? (
+            <LogicGatesScene />
+          ) : activeLab === 'infrared_remote' ? (
+            <InfraredRemoteScene />
+          ) : activeLab === 'analog_microscope' ? (
             <AnalogMicroscopeScene />
           ) : activeLab === 'digital_microscope' ? (
             <DigitalMicroscopeScene />
@@ -562,7 +728,61 @@ export default function App() {
           {/* Top-left Camera Presets */}
           {activeLab !== 'microscope' && (
           <div className="pointer-events-auto absolute top-3.5 left-3.5 z-10 flex flex-wrap gap-1.5">
-            {activeLab === 'analog_microscope'
+            {activeLab === 'lithium_battery'
+              ? BATTERY_PRESETS.map((btn) => {
+                  const active = batPreset === btn.id;
+                  return (
+                    <button
+                      key={btn.id}
+                      type="button"
+                      onClick={() => setBatPreset(btn.id)}
+                      className={`rounded-full border px-3.5 py-1.5 text-[12px] font-semibold shadow-xs backdrop-blur-sm transition ${
+                        active
+                          ? 'border-indigo-500 bg-indigo-600 text-white'
+                          : 'border-slate-200/90 bg-white/92 text-slate-700 hover:bg-white'
+                      }`}
+                    >
+                      {btn.label}
+                    </button>
+                  );
+                })
+              : activeLab === 'logic_gates'
+              ? LOGIC_PRESETS.map((btn) => {
+                  const active = lgPreset === btn.id;
+                  return (
+                    <button
+                      key={btn.id}
+                      type="button"
+                      onClick={() => setLgPreset(btn.id)}
+                      className={`rounded-full border px-3.5 py-1.5 text-[12px] font-semibold shadow-xs backdrop-blur-sm transition ${
+                        active
+                          ? 'border-indigo-500 bg-indigo-600 text-white'
+                          : 'border-slate-200/90 bg-white/92 text-slate-700 hover:bg-white'
+                      }`}
+                    >
+                      {btn.label}
+                    </button>
+                  );
+                })
+              : activeLab === 'infrared_remote'
+              ? IR_PRESETS.map((btn) => {
+                  const active = irPreset === btn.id;
+                  return (
+                    <button
+                      key={btn.id}
+                      type="button"
+                      onClick={() => setIrPreset(btn.id)}
+                      className={`rounded-full border px-3.5 py-1.5 text-[12px] font-semibold shadow-xs backdrop-blur-sm transition ${
+                        active
+                          ? 'border-indigo-500 bg-indigo-600 text-white'
+                          : 'border-slate-200/90 bg-white/92 text-slate-700 hover:bg-white'
+                      }`}
+                    >
+                      {btn.label}
+                    </button>
+                  );
+                })
+              : activeLab === 'analog_microscope'
               ? ANALOG_SCOPE_PRESETS.map((btn) => {
                   const active = asPreset === btn.id;
                   return (
@@ -709,6 +929,18 @@ export default function App() {
               <span>Emrat</span>
             </label>
 
+            {activeLab === 'infrared_remote' && (
+              <label className="flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200/90 bg-white/95 px-3 py-1.5 text-[12px] font-semibold text-slate-700 shadow-xs backdrop-blur-sm">
+                <input
+                  type="checkbox"
+                  checked={irShowBeam}
+                  onChange={(e) => setIrShowBeam(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                />
+                <span>Rrezja IR</span>
+              </label>
+            )}
+
             {activeLab === 'analog_microscope' && (
               <label className="flex cursor-pointer items-center gap-1.5 rounded-full border border-slate-200/90 bg-white/95 px-3 py-1.5 text-[12px] font-semibold text-slate-700 shadow-xs backdrop-blur-sm">
                 <input
@@ -789,7 +1021,13 @@ export default function App() {
         </main>
 
         {/* Right Controls & Measurements Sidebar */}
-        {activeLab === 'analog_microscope' ? (
+        {activeLab === 'lithium_battery' ? (
+          <LithiumBatterySidebar />
+        ) : activeLab === 'logic_gates' ? (
+          <LogicGatesSidebar />
+        ) : activeLab === 'infrared_remote' ? (
+          <InfraredRemoteSidebar />
+        ) : activeLab === 'analog_microscope' ? (
           <AnalogMicroscopeSidebar />
         ) : activeLab === 'digital_microscope' ? (
           <DigitalMicroscopeSidebar />
