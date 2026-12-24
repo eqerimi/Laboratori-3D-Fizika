@@ -3,6 +3,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { ContactShadows, Html, OrbitControls } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import * as THREE from 'three';
+import { createLabWallTexture, createOakBenchTextureSet } from './labTextures';
 import {
   COMPONENT_SPECS,
   computeAdder4,
@@ -136,34 +137,29 @@ function SimulationClock() {
 
 /** Wooden Lab Bench with Dark Trim & Steel Legs */
 function LabBench() {
-  const woodTex = useMemo(() => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 512;
-    canvas.height = 256;
-    const ctx = canvas.getContext('2d')!;
-    ctx.fillStyle = '#c4a47e';
-    ctx.fillRect(0, 0, 512, 256);
-    for (let y = 0; y < 256; y += 2) {
-      const shade = 0.92 + 0.08 * Math.sin(y * 0.17) + 0.04 * Math.cos(y * 0.09);
-      ctx.fillStyle = `rgb(${Math.round(188 * shade)},${Math.round(156 * shade)},${Math.round(118 * shade)})`;
-      ctx.fillRect(0, y, 512, 2);
-    }
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(3, 2);
-    return tex;
-  }, []);
+  const oakBenchTex = useMemo(() => createOakBenchTextureSet({ repeat: [2.7, 1.2], seed: 42 }), []);
+  const wallTex = useMemo(() => createLabWallTexture({ repeat: [1.6, 1] }), []);
 
-  useEffect(() => () => woodTex.dispose(), [woodTex]);
+  useEffect(() => {
+    return () => {
+      oakBenchTex.dispose();
+      wallTex.dispose();
+    };
+  }, [oakBenchTex, wallTex]);
 
   return (
     <group>
       {/* Tabletop */}
       <mesh position={[0, -0.1, -0.15]} receiveShadow>
         <boxGeometry args={[9.4, 0.2, 4.4]} />
-        <meshStandardMaterial map={woodTex} roughness={0.62} metalness={0.04} />
+        <meshStandardMaterial
+          map={oakBenchTex.map}
+          bumpMap={oakBenchTex.bumpMap}
+          bumpScale={0.012}
+          roughnessMap={oakBenchTex.roughnessMap}
+          roughness={0.82}
+          metalness={0.04}
+        />
       </mesh>
       {/* PVC front trim */}
       <mesh position={[0, -0.1, 2.06]}>
@@ -185,7 +181,7 @@ function LabBench() {
       {/* Lab wall backdrop */}
       <mesh position={[0, 2.4, -2.55]} receiveShadow>
         <planeGeometry args={[16, 7]} />
-        <meshStandardMaterial color="#e8edf5" roughness={0.95} />
+        <meshStandardMaterial map={wallTex} roughness={0.95} metalness={0.0} />
       </mesh>
     </group>
   );

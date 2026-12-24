@@ -11,6 +11,7 @@ import {
   useAnalogMicroscopeStore,
   type AnalogScopeCameraPreset,
 } from '../store/useAnalogMicroscopeStore';
+import { createLabWallTexture, createOakBenchTextureSet } from './labTextures';
 
 const VIEW_SIZE = 768;
 
@@ -529,16 +530,37 @@ function AnalogMicroscopeRig() {
   const lightIntensity = 0.08 + (lightPct / 100) * 2.4;
   const irisRadius = 0.06 + (irisPct / 100) * 0.14;
 
+  const oakBenchTex = useMemo(() => createOakBenchTextureSet({ repeat: [3.0, 1.5], seed: 42 }), []);
+  const wallTex = useMemo(() => createLabWallTexture({ repeat: [2.2, 1] }), []);
+  useEffect(() => {
+    return () => {
+      oakBenchTex.dispose();
+      wallTex.dispose();
+    };
+  }, [oakBenchTex, wallTex]);
+
   return (
     <group>
       {/* Wooden Laboratory Bench */}
       <mesh position={[0.25, -0.18, 0]} receiveShadow>
         <boxGeometry args={[10.5, 0.36, 5.2]} />
-        <meshStandardMaterial color="#d4b48c" roughness={0.62} metalness={0.04} />
+        <meshStandardMaterial
+          map={oakBenchTex.map}
+          bumpMap={oakBenchTex.bumpMap}
+          bumpScale={0.012}
+          roughnessMap={oakBenchTex.roughnessMap}
+          roughness={0.82}
+          metalness={0.04}
+        />
       </mesh>
       <mesh position={[0.25, -0.2, 2.61]}>
         <boxGeometry args={[10.5, 0.32, 0.04]} />
         <meshStandardMaterial color="#9c7a54" roughness={0.55} />
+      </mesh>
+      {/* Matte plaster physics lab wall backdrop */}
+      <mesh position={[0.25, 2.8, -3.8]} receiveShadow>
+        <planeGeometry args={[22, 9]} />
+        <meshStandardMaterial map={wallTex} roughness={0.96} metalness={0.0} />
       </mesh>
 
       {/* ============ MODERN ANALOG BINOCULAR MICROSCOPE (Left side) ============ */}

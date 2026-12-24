@@ -11,6 +11,7 @@ import {
   SPRINGS,
 } from '../physics/hooke';
 import { formatDecimalSq } from '../physics/photoelectric';
+import { createLabWallTexture, createOakBenchTextureSet } from './labTextures';
 
 const SPRING_X = -0.38;
 const RULER_X = 0.36;
@@ -486,13 +487,31 @@ function HookeApparatus() {
   const gravityVecLen = Math.min(0.85, 0.18 + (phys.forceN / 5) * 0.56);
   const gravityShaftLen = Math.max(0.08, gravityVecLen - 0.12);
 
+  const oakBenchTex = useMemo(() => createOakBenchTextureSet({ repeat: [2.6, 1.0], seed: 42 }), []);
+  const trayWoodTex = useMemo(() => createOakBenchTextureSet({ repeat: [0.6, 0.5], seed: 108 }), []);
+  const wallTex = useMemo(() => createLabWallTexture({ repeat: [2.0, 1] }), []);
+  useEffect(() => {
+    return () => {
+      oakBenchTex.dispose();
+      trayWoodTex.dispose();
+      wallTex.dispose();
+    };
+  }, [oakBenchTex, trayWoodTex, wallTex]);
+
   return (
     <group>
       {/* Realistic Wooden Lab Bench */}
       <group position={[0, -0.1, 0]}>
         <mesh receiveShadow castShadow>
           <boxGeometry args={[9.2, 0.2, 3.5]} />
-          <meshStandardMaterial color="#a89478" roughness={0.74} metalness={0.05} />
+          <meshStandardMaterial
+            map={oakBenchTex.map}
+            bumpMap={oakBenchTex.bumpMap}
+            bumpScale={0.012}
+            roughnessMap={oakBenchTex.roughnessMap}
+            roughness={0.82}
+            metalness={0.04}
+          />
         </mesh>
         <mesh position={[0, 0, 1.755]}>
           <boxGeometry args={[9.22, 0.205, 0.025]} />
@@ -509,13 +528,24 @@ function HookeApparatus() {
             <meshStandardMaterial color="#334155" roughness={0.55} metalness={0.4} />
           </mesh>
         ))}
+        {/* Matte plaster physics lab wall backdrop */}
+        <mesh position={[0, 2.6, -3.4]} receiveShadow>
+          <planeGeometry args={[20, 8.5]} />
+          <meshStandardMaterial map={wallTex} roughness={0.96} metalness={0.0} />
+        </mesh>
       </group>
 
       {/* 1. Left Side: Beechwood Spare Springs & Slotted Brass Weights Rack */}
       <group position={[-2.92, 0, 0.16]}>
         <mesh position={[0, 0.075, 0]} castShadow receiveShadow>
           <boxGeometry args={[1.34, 0.15, 0.82]} />
-          <meshStandardMaterial color="#b08968" roughness={0.56} metalness={0.05} />
+          <meshStandardMaterial
+            map={trayWoodTex.map}
+            bumpMap={trayWoodTex.bumpMap}
+            bumpScale={0.01}
+            roughness={0.6}
+            metalness={0.04}
+          />
         </mesh>
         {/* Spare Upright Springs */}
         {SPRINGS.filter((sp) => !sp.isParallel && sp.id !== springId)

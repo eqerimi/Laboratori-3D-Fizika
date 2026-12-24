@@ -4,6 +4,7 @@ import { ContactShadows, Html, OrbitControls } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
 import * as THREE from 'three';
+import { createLabWallTexture, createOakBenchTextureSet } from './labTextures';
 import {
   buildPulseTrain,
   computeInfraredRemote,
@@ -93,47 +94,39 @@ function CameraController() {
 
 /** Lab Wooden Bench & Background */
 function LabBench() {
-  const woodTex = useMemo(() => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 512;
-    canvas.height = 256;
-    const ctx = canvas.getContext('2d')!;
-    ctx.fillStyle = '#c8a986';
-    ctx.fillRect(0, 0, 512, 256);
-    for (let y = 0; y < 256; y += 2) {
-      const shade = 0.92 + 0.08 * Math.sin(y * 0.19) + 0.04 * Math.cos(y * 0.07);
-      const r = Math.round(198 * shade);
-      const g = Math.round(166 * shade);
-      const b = Math.round(129 * shade);
-      ctx.fillStyle = `rgb(${r},${g},${b})`;
-      ctx.fillRect(0, y, 512, 2);
-    }
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(3, 2);
-    return tex;
-  }, []);
+  const oakBenchTex = useMemo(() => createOakBenchTextureSet({ repeat: [2.2, 1.2], seed: 42 }), []);
+  const wallTex = useMemo(() => createLabWallTexture({ repeat: [1.5, 1] }), []);
 
-  useEffect(() => () => woodTex.dispose(), [woodTex]);
+  useEffect(() => {
+    return () => {
+      oakBenchTex.dispose();
+      wallTex.dispose();
+    };
+  }, [oakBenchTex, wallTex]);
 
   return (
     <group>
       {/* Bench surface */}
       <mesh position={[0, -0.1, -0.25]} receiveShadow>
         <boxGeometry args={[7.4, 0.2, 4.2]} />
-        <meshStandardMaterial map={woodTex} roughness={0.62} metalness={0.04} />
+        <meshStandardMaterial
+          map={oakBenchTex.map}
+          bumpMap={oakBenchTex.bumpMap}
+          bumpScale={0.012}
+          roughnessMap={oakBenchTex.roughnessMap}
+          roughness={0.82}
+          metalness={0.04}
+        />
       </mesh>
       {/* Dark rubberized trim */}
       <mesh position={[0, -0.11, 1.855]}>
         <boxGeometry args={[7.4, 0.18, 0.025]} />
         <meshStandardMaterial color="#334155" roughness={0.5} />
       </mesh>
-      {/* Subtle lab wall backdrop */}
+      {/* Subtle lab wall backdrop (Nano Banana matte plaster texture) */}
       <mesh position={[0, 2.2, -2.55]} receiveShadow>
         <planeGeometry args={[14, 6]} />
-        <meshStandardMaterial color="#e8edf5" roughness={0.95} />
+        <meshStandardMaterial map={wallTex} roughness={0.95} metalness={0.0} />
       </mesh>
     </group>
   );

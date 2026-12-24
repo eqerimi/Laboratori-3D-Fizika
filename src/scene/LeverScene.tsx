@@ -6,6 +6,7 @@ import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { useLeverStore, type LeverCameraPreset } from '../store/useLeverStore';
 import { computeLever } from '../physics/lever';
 import { formatDecimalSq } from '../physics/photoelectric';
+import { createLabWallTexture, createOakBenchTextureSet } from './labTextures';
 
 const PIVOT_X = -0.32;
 const PIVOT_Y = 1.62;
@@ -433,12 +434,21 @@ function SpareWeightRack3D({
   useMysteryMass: boolean;
   children?: React.ReactNode;
 }) {
+  const trayWoodTex = useMemo(() => createOakBenchTextureSet({ repeat: [0.6, 0.5], seed: 108 }), []);
+  useEffect(() => () => trayWoodTex.dispose(), [trayWoodTex]);
+
   return (
     <group position={position}>
       {/* Lacquered beechwood organizer tray */}
       <mesh position={[0, 0.09, 0]} castShadow receiveShadow>
         <boxGeometry args={[1.18, 0.18, 0.72]} />
-        <meshStandardMaterial color="#b08968" roughness={0.55} metalness={0.05} />
+        <meshStandardMaterial
+          map={trayWoodTex.map}
+          bumpMap={trayWoodTex.bumpMap}
+          bumpScale={0.01}
+          roughness={0.58}
+          metalness={0.04}
+        />
       </mesh>
       {/* Spare turned-brass lab masses in sockets */}
       {[
@@ -663,13 +673,29 @@ function LeverApparatus() {
   const leftArmUnits = -leftArmCm * CM_TO_UNIT;
   const rightArmUnits = rightArmCm * CM_TO_UNIT;
 
+  const oakBenchTex = useMemo(() => createOakBenchTextureSet({ repeat: [2.7, 1.0], seed: 42 }), []);
+  const wallTex = useMemo(() => createLabWallTexture({ repeat: [2.0, 1] }), []);
+  useEffect(() => {
+    return () => {
+      oakBenchTex.dispose();
+      wallTex.dispose();
+    };
+  }, [oakBenchTex, wallTex]);
+
   return (
     <group>
       {/* Realistic Wooden Lab Bench */}
       <group position={[0, -0.1, 0]}>
         <mesh receiveShadow castShadow>
           <boxGeometry args={[9.4, 0.2, 3.5]} />
-          <meshStandardMaterial color="#a89478" roughness={0.74} metalness={0.05} />
+          <meshStandardMaterial
+            map={oakBenchTex.map}
+            bumpMap={oakBenchTex.bumpMap}
+            bumpScale={0.012}
+            roughnessMap={oakBenchTex.roughnessMap}
+            roughness={0.82}
+            metalness={0.04}
+          />
         </mesh>
         <mesh position={[0, 0, 1.755]}>
           <boxGeometry args={[9.42, 0.205, 0.025]} />
@@ -686,6 +712,11 @@ function LeverApparatus() {
             <meshStandardMaterial color="#334155" roughness={0.55} metalness={0.4} />
           </mesh>
         ))}
+        {/* Matte plaster physics lab wall backdrop */}
+        <mesh position={[0, 2.6, -3.4]} receiveShadow>
+          <planeGeometry args={[20, 8.5]} />
+          <meshStandardMaterial map={wallTex} roughness={0.96} metalness={0.0} />
+        </mesh>
       </group>
 
       {/* 1. Left Side: Wooden Slotted-Mass Storage Block */}

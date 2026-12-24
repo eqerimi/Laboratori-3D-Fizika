@@ -8,6 +8,7 @@ import { computePhotoelectric, formatDecimalSq, getMaterialById } from '../physi
 import { DigitalDisplay } from './DigitalDisplay';
 import { ParticleStreams } from './ParticleStreams';
 import { BananaTerminal, RotaryKnob } from './RealisticLabInstruments';
+import { createLabWallTexture, createOakBenchTextureSet } from './labTextures';
 
 const CAMERA_PRESETS: Record<
   CameraPreset,
@@ -129,13 +130,29 @@ function Apparatus() {
   const intensityKnobAngle = -2.0 + (intensityPct / 100) * 4.0;
   const voltageKnobAngle = ((anodeVoltageV + 5) / 10) * 4.0 - 2.0;
 
+  const oakBenchTex = useMemo(() => createOakBenchTextureSet({ repeat: [2.5, 1.0], seed: 42 }), []);
+  const wallTex = useMemo(() => createLabWallTexture({ repeat: [2.0, 1] }), []);
+  useEffect(() => {
+    return () => {
+      oakBenchTex.dispose();
+      wallTex.dispose();
+    };
+  }, [oakBenchTex, wallTex]);
+
   return (
     <group>
       {/* Wooden Lab Bench */}
       <group position={[0, -0.1, 0]}>
         <mesh position={[0, 0, 0]} receiveShadow castShadow>
           <boxGeometry args={[8.8, 0.2, 3.4]} />
-          <meshStandardMaterial color="#a89478" roughness={0.74} metalness={0.05} />
+          <meshStandardMaterial
+            map={oakBenchTex.map}
+            bumpMap={oakBenchTex.bumpMap}
+            bumpScale={0.012}
+            roughnessMap={oakBenchTex.roughnessMap}
+            roughness={0.82}
+            metalness={0.04}
+          />
         </mesh>
         <mesh position={[0, 0, 1.705]}>
           <boxGeometry args={[8.82, 0.205, 0.025]} />
@@ -152,6 +169,11 @@ function Apparatus() {
             <meshStandardMaterial color="#334155" roughness={0.55} metalness={0.4} />
           </mesh>
         ))}
+        {/* Matte plaster physics lab wall backdrop */}
+        <mesh position={[0, 2.6, -3.4]} receiveShadow>
+          <planeGeometry args={[20, 8.5]} />
+          <meshStandardMaterial map={wallTex} roughness={0.96} metalness={0.0} />
+        </mesh>
       </group>
 
       {/* Optical Bench Rail under Lamp & Vacuum Tube */}

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { formatDecimalSq } from '../physics/photoelectric';
+import { createPowerSupplyFaceplateTexture } from './labTextures';
 
 /** Reusable 4mm Banana Socket + Optional Inserted Shrouded Banana Plug */
 export function BananaTerminal({
@@ -184,6 +185,9 @@ export function BenchPowerSupply3D({
 
   useEffect(() => () => texture.dispose(), [texture]);
 
+  const faceplateTexture = useMemo(() => createPowerSupplyFaceplateTexture(), []);
+  useEffect(() => () => faceplateTexture.dispose(), [faceplateTexture]);
+
   // Knob rotation from -2.1 rad to +2.1 rad for 0..5 A
   const currentKnobAngle = -2.1 + (currentA / 5) * 4.2;
   const voltageKnobAngle = -2.1 + Math.min(1, voltageV / 14) * 4.2;
@@ -240,10 +244,10 @@ export function BenchPowerSupply3D({
         <boxGeometry args={[1.46, 1.08, 0.07]} />
         <meshStandardMaterial color="#e2e8f0" roughness={0.38} metalness={0.12} />
       </mesh>
-      {/* Inner recessed dark panel trim */}
+      {/* Inner recessed brushed-aluminum silkscreened faceplate */}
       <mesh position={[0, 0.58, 0.576]}>
         <boxGeometry args={[1.36, 0.98, 0.01]} />
-        <meshStandardMaterial color="#cbd5e1" roughness={0.45} />
+        <meshStandardMaterial map={faceplateTexture} roughness={0.38} metalness={0.28} />
       </mesh>
 
       {/* Top-Left: Smoked LED Display Window */}

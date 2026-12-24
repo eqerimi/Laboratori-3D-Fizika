@@ -16,6 +16,7 @@ import {
   DigitalTeslameter3D,
   SlopedBenchAmmeter3D,
 } from './RealisticLabInstruments';
+import { createLabWallTexture, createOakBenchTextureSet } from './labTextures';
 
 const COIL_X = -0.52;
 const COIL_CENTER_Y = 1.58;
@@ -518,13 +519,29 @@ function ElectromagnetApparatus() {
   const bottomIsNorth = em.northPoleSide === 'bottom';
   const topIsNorth = em.northPoleSide === 'top';
 
+  const oakBenchTex = useMemo(() => createOakBenchTextureSet({ repeat: [2.6, 1.0], seed: 42 }), []);
+  const wallTex = useMemo(() => createLabWallTexture({ repeat: [2.0, 1] }), []);
+  useEffect(() => {
+    return () => {
+      oakBenchTex.dispose();
+      wallTex.dispose();
+    };
+  }, [oakBenchTex, wallTex]);
+
   return (
     <group>
       {/* Realistic Wooden Lab Bench with Dark Steel Frame */}
       <group position={[0, -0.1, 0]}>
         <mesh receiveShadow castShadow>
           <boxGeometry args={[9.2, 0.2, 3.5]} />
-          <meshStandardMaterial color="#a89478" roughness={0.74} metalness={0.05} />
+          <meshStandardMaterial
+            map={oakBenchTex.map}
+            bumpMap={oakBenchTex.bumpMap}
+            bumpScale={0.012}
+            roughnessMap={oakBenchTex.roughnessMap}
+            roughness={0.82}
+            metalness={0.04}
+          />
         </mesh>
         {/* Front protective dark-PVC table edge trim */}
         <mesh position={[0, 0, 1.755]}>
@@ -542,6 +559,11 @@ function ElectromagnetApparatus() {
             <meshStandardMaterial color="#334155" roughness={0.55} metalness={0.4} />
           </mesh>
         ))}
+        {/* Matte plaster physics lab wall backdrop */}
+        <mesh position={[0, 2.6, -3.4]} receiveShadow>
+          <planeGeometry args={[20, 8.5]} />
+          <meshStandardMaterial map={wallTex} roughness={0.96} metalness={0.0} />
+        </mesh>
       </group>
 
       {/* 1. Realistic Benchtop DC Power Supply (Left) */}

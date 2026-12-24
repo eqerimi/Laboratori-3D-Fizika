@@ -14,6 +14,7 @@ import {
   TEST_BODIES,
 } from '../physics/archimedes';
 import { formatDecimalSq } from '../physics/photoelectric';
+import { createLabWallTexture, createOakBenchTextureSet } from './labTextures';
 
 const TANK_X = -0.52;
 const WATER_SURFACE_Y = 0.96;
@@ -760,6 +761,17 @@ function ArchimedesApparatus() {
   const animYRef = useRef(targetBodyCenterY);
   const clockRef = useRef(0);
 
+  const oakBenchTex = useMemo(() => createOakBenchTextureSet({ repeat: [2.6, 1.0], seed: 42 }), []);
+  const trayWoodTex = useMemo(() => createOakBenchTextureSet({ repeat: [0.6, 0.5], seed: 108 }), []);
+  const wallTex = useMemo(() => createLabWallTexture({ repeat: [2.0, 1] }), []);
+  useEffect(() => {
+    return () => {
+      oakBenchTex.dispose();
+      trayWoodTex.dispose();
+      wallTex.dispose();
+    };
+  }, [oakBenchTex, trayWoodTex, wallTex]);
+
   useFrame((_, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
     clockRef.current += dt;
@@ -795,11 +807,18 @@ function ArchimedesApparatus() {
 
   return (
     <group>
-      {/* Realistic Wooden Lab Bench */}
+      {/* Realistic Wooden Lab Bench (PBR Oak Texture Set) */}
       <group position={[0, -0.1, 0]}>
         <mesh receiveShadow castShadow>
           <boxGeometry args={[9.2, 0.2, 3.5]} />
-          <meshStandardMaterial color="#a89478" roughness={0.74} metalness={0.05} />
+          <meshStandardMaterial
+            map={oakBenchTex.map}
+            bumpMap={oakBenchTex.bumpMap}
+            bumpScale={0.012}
+            roughnessMap={oakBenchTex.roughnessMap}
+            roughness={0.82}
+            metalness={0.04}
+          />
         </mesh>
         <mesh position={[0, 0, 1.755]}>
           <boxGeometry args={[9.22, 0.205, 0.025]} />
@@ -816,13 +835,24 @@ function ArchimedesApparatus() {
             <meshStandardMaterial color="#334155" roughness={0.55} metalness={0.4} />
           </mesh>
         ))}
+        {/* Matte plaster physics lab wall backdrop */}
+        <mesh position={[0, 2.6, -3.4]} receiveShadow>
+          <planeGeometry args={[20, 8.5]} />
+          <meshStandardMaterial map={wallTex} roughness={0.96} metalness={0.0} />
+        </mesh>
       </group>
 
       {/* 1. Left Side: Wooden Specimen Tray with Spare Cylinders */}
       <group position={[-2.95, 0, 0.16]}>
         <mesh position={[0, 0.06, 0]} castShadow receiveShadow>
           <boxGeometry args={[1.32, 0.12, 0.84]} />
-          <meshStandardMaterial color="#b08968" roughness={0.58} metalness={0.05} />
+          <meshStandardMaterial
+            map={trayWoodTex.map}
+            bumpMap={trayWoodTex.bumpMap}
+            bumpScale={0.01}
+            roughness={0.62}
+            metalness={0.04}
+          />
         </mesh>
         {TEST_BODIES.filter((b) => b.id !== bodyId)
           .slice(0, 5)
